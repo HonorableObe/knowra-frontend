@@ -3,69 +3,97 @@
 import { API_BASE_URL, ENDPOINTS, USE_COOKIES, USE_MOCK } from "../config/endpoints";
 import { callApi } from "./api";
 import { mockApi } from "./mockAuth";
-import { tokenStore } from "./storage";
+import { tokenStore, userStore } from "./storage";
 
-// @CONNECT-4  Where the token + user live in a successful login response.
-// Change these lines to match the real response, e.g. data.data.accessToken
-export function extractSession(data) {
+// @CONNECT-4  His sign-in / verify response (from his docs):
+//   { success:true, message:"...", data:{ id:"uuid", tokens:{ access:"...", refresh:"..." } } }
+// There is NO user object (no name/email), so the "user" we keep is just { id }.
+export function extractSession(response) {
+  const data = response?.data ?? response ?? {};
   return {
-    token: data?.token ?? data?.accessToken ?? null,
-    user: data?.user ?? null,
+    token: data.tokens?.access ?? null,
+    refresh: data.tokens?.refresh ?? null,
+    user: data.id ? { id: data.id } : null,
   };
 }
 
-// @CONNECT-8  How the backend tells us "email not verified yet" on login.
-export function isUnverifiedError(err) {
-  return err.status === 403 && /verif/i.test(err.message || "");
+// Save a session after sign-in or after email verification
+function saveSession(session, remember = true) {
+  if (!USE_COOKIES && session.token) tokenStore.set(session.token, remember, session.refresh);
+  if (session.user) userStore.set(session.user, remember);
 }
 
-// @CONNECT-3  Request body field names. Change keys if the backend expects
-// something different (e.g. first_name, confirmPassword, otp instead of code).
+// @CONNECT-8  Sign-in for an unverified email returns 403 with
+// errors:"pls verify your email first before signing in"
+// (a different 403, "you cannot perform this action", must NOT match this)
+export function isUnverifiedError(err) {
+  return err.status === 403 && /verify your email/i.test(err.message || "");
+}
+
+// @CONNECT-3  What we send. Left = his field names (from his docs), right = our form values.
 const payloads = {
-  register: ({ firstName, lastName, email, password, confirmPassword }) =>
-    ({ firstName, lastName, email, password, confirmPassword }),
+  register: ({ firstName, lastName, email, password }) =>
+    ({ first_name: firstName, last_name: lastName, email, password }),
   login: ({ email, password }) => ({ email, password }),
-  verifyEmail: ({ email, code }) => ({ email, code }),
+  verifyEmail: ({ id, code }) => ({ id, otp: code }),
   resendVerification: ({ email }) => ({ email }),
+  // NOT IN DOCS (guesses until he documents them):
   forgotPassword: ({ email }) => ({ email }),
-  // @CONNECT-9  Reset token: here it is sent in the body. Some backends want it in the URL.
-  resetPassword: ({ token, password, confirmPassword }) => ({ token, password, confirmPassword }),
+  resetPassword: ({ token, password }) => ({ token, password }),
 };
 
 const run = (name, input, opts = {}) =>
   USE_MOCK ? mockApi[name](input) : callApi(name, { body: payloads[name]?.(input), ...opts });
 
 export const authService = {
-  register: (input) => run("register", input),
+  // returns { id } so the verify screen knows which user to verify
+  async register(input) {
+    const res = await run("register", input);
+    return { id: res?.data?.id ?? null };
+  },
 
   async login(input, remember = true) {
-    const data = await run("login", input);
-    const session = extractSession(data);
-    if (!USE_COOKIES && session.token) tokenStore.set(session.token, remember);
+    const res = await run("login", input);
+    const session = extractSession(res);
+    saveSession(session, remember);
     return session;
   },
 
-  verifyEmail: (input) => run("verifyEmail", input),
-  resendVerification: (input) => run("resendVerification", input),
+  // Verifying the email also logs the user in (his response includes the tokens)
+  async verifyEmail(input) {
+    const res = await run("verifyEmail", input);
+    const session = extractSession(res);
+    saveSession(session, true);
+    return session;
+  },
+
+  // returns { id } (his response: data.id)
+  async resendVerification(input) {
+    const res = await run("resendVerification", input);
+    return { id: res?.data?.id ?? null };
+  },
+
   forgotPassword: (input) => run("forgotPassword", input),
   resetPassword: (input) => run("resetPassword", input),
 
+  // @CONNECT-4d  No "who am I" endpoint is documented, so we use the user saved at login.
+  // When he adds one, set ENDPOINTS.me in config/endpoints.js and it is used automatically.
   async me() {
-    const data = USE_MOCK ? await mockApi.me() : await callApi("me", { auth: true });
-    // @CONNECT-4d  where the user object sits in the "me" response
-    return data?.user ?? data;
+    if (!ENDPOINTS.me || USE_MOCK) return userStore.get();
+    const res = await callApi("me", { auth: true });
+    return res?.data ?? res?.user ?? res;
   },
 
+  // No logout endpoint is documented, so logging out clears the saved login.
   async logout() {
     try {
-      if (USE_MOCK) await mockApi.logout(); else await callApi("logout", { auth: true });
+      if (ENDPOINTS.logout && !USE_MOCK) await callApi("logout", { auth: true });
     } finally {
       tokenStore.clear();
     }
   },
 
-  // @CONNECT-6  Google: send the browser to the backend's Google route.
-  // The backend then redirects back to /auth/callback (see pages/AuthCallback.jsx).
+  // @CONNECT-6  Google (NOT IN DOCS): send the browser to the backend's Google route.
   startGoogle() {
     if (USE_MOCK) { window.location.assign("/auth/callback?token=mock-token"); return; }
     window.location.assign(API_BASE_URL + ENDPOINTS.googleStart.path);

@@ -5,6 +5,8 @@ import AuthLayout from "../components/auth/AuthLayout";
 import Button from "../components/ui/Button";
 import Alert from "../components/ui/Alert";
 import { authService } from "../services/authService";
+import { useAuth } from "../context/AuthContext";
+import { AFTER_LOGIN_ROUTE } from "../config/endpoints";
 
 // @CONNECT-7  The design uses a 6-digit code. If the backend sends a verification
 // LINK instead, replace the code boxes with a page that reads the token from the URL.
@@ -16,6 +18,9 @@ export default function VerifyEmail() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const email = location.state?.email || params.get("email") || "";
+  const { applySession } = useAuth();
+  // His verify endpoint needs the user id (returned by sign-up or by "resend code")
+  const [userId, setUserId] = useState(location.state?.id || params.get("id") || "");
 
   const [digits, setDigits] = useState(Array(CODE_LENGTH).fill(""));
   const [error, setError] = useState("");
@@ -64,11 +69,13 @@ export default function VerifyEmail() {
     ev.preventDefault();
     setError(""); setInfo("");
     if (code.length < CODE_LENGTH) { setError(`Enter the ${CODE_LENGTH}-digit code.`); return; }
+    if (!userId) { setError("Tap “Resend code” first to get a new code."); return; }
     setLoading(true);
     try {
-      await authService.verifyEmail({ email, code });
-      // Verified. The user signs in next (the backend may also log them in — see INTEGRATION.md)
-      navigate("/signin", { replace: true, state: { notice: "Email verified. Sign in to continue." } });
+      // His response includes the tokens, so a verified user is signed in straight away
+      const session = await authService.verifyEmail({ id: userId, code });
+      applySession(session.user);
+      navigate(AFTER_LOGIN_ROUTE, { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -79,7 +86,8 @@ export default function VerifyEmail() {
   async function resend() {
     setError(""); setInfo("");
     try {
-      await authService.resendVerification({ email });
+      const { id } = await authService.resendVerification({ email });
+      if (id) setUserId(id);
       setInfo("A new code has been sent.");
       setCooldown(RESEND_SECONDS);
     } catch (err) {

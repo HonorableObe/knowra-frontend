@@ -47,8 +47,8 @@ export default function SignUp() {
     setLoading(true);
     try {
       const payload = { ...form, firstName: form.firstName.trim(), lastName: form.lastName.trim(), email: form.email.trim() };
-      await authService.register(payload);
-      navigate("/verify-email", { state: { email: payload.email } });
+      const { id } = await authService.register(payload);
+      navigate("/verify-email", { state: { email: payload.email, id } });
     } catch (err) {
       setServerError(err.message);
       setErrors((p) => ({ ...p, ...err.fieldErrors }));

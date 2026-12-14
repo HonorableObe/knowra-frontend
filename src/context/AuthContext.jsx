@@ -30,17 +30,18 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (credentials, remember) => {
     const session = await authService.login(credentials, remember);
-    // Use the user from the login response, otherwise fetch it
-    const nextUser = session.user || (await authService.me());
-    setUser(nextUser);
-    return nextUser;
+    setUser(session.user || {});
+    return session.user;
   }, []);
+
+  // Used after email verification: the backend already returned tokens, so the user is signed in
+  const applySession = useCallback((sessionUser) => setUser(sessionUser || {}), []);
 
   // Used by the Google callback page after the token arrives
   const loginWithToken = useCallback(async (token) => {
     tokenStore.set(token, true);
     const me = await authService.me();
-    setUser(me);
+    setUser(me || {});
     return me;
   }, []);
 
@@ -50,8 +51,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, booting, isAuthenticated: !!user, login, loginWithToken, logout }),
-    [user, booting, login, loginWithToken, logout]
+    () => ({ user, booting, isAuthenticated: !!user, login, applySession, loginWithToken, logout }),
+    [user, booting, login, applySession, loginWithToken, logout]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

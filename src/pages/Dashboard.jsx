@@ -8,7 +8,7 @@ import { useAuth } from "../context/AuthContext";
 export default function Dashboard() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const name = user?.firstName || user?.first_name || user?.name || "there";
+  const name = user?.firstName || user?.first_name || user?.name || "";
 
   return (
     <main className="auth-page">
@@ -16,7 +16,7 @@ export default function Dashboard() {
         <Logo />
         <section className="auth-card">
           <header className="auth-head">
-            <h1>Welcome, {name} 👋</h1>
+            <h1>{name ? `Welcome, ${name} 👋` : "Welcome 👋"}</h1>
             <p>You're signed in. The dashboard comes in the next milestone.</p>
           </header>
           <Button variant="secondary" block onClick={async () => { await logout(); navigate("/", { replace: true }); }}>

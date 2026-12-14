@@ -6,7 +6,7 @@ import Button from "../components/ui/Button";
 import Alert from "../components/ui/Alert";
 import GoogleButton from "../components/ui/GoogleButton";
 import { useAuth } from "../context/AuthContext";
-import { isUnverifiedError } from "../services/authService";
+import { authService, isUnverifiedError } from "../services/authService";
 import { AFTER_LOGIN_ROUTE } from "../config/endpoints";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -46,7 +46,14 @@ export default function SignIn() {
       navigate(location.state?.from?.pathname || AFTER_LOGIN_ROUTE, { replace: true });
     } catch (err) {
       if (isUnverifiedError(err)) {
-        navigate("/verify-email", { state: { email: form.email.trim() } });
+        // The verify screen needs the user's id, which only the resend endpoint returns here
+        const email = form.email.trim();
+        try {
+          const { id } = await authService.resendVerification({ email });
+          navigate("/verify-email", { state: { email, id } });
+        } catch (resendErr) {
+          setServerError(resendErr.message);
+        }
         return;
       }
       setServerError(err.message);

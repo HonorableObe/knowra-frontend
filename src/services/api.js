@@ -11,37 +11,52 @@ export class ApiError extends Error {
   }
 }
 
-// @CONNECT-5  How the backend reports errors. Adjust the property names below
-// to match the real error JSON (e.g. { message }, { error }, { errors: [...] }).
+// His backend uses snake_case field names; our forms use camelCase.
+const FIELD_MAP = { first_name: "firstName", last_name: "lastName" };
+const capitalise = (s) => (typeof s === "string" && s ? s[0].toUpperCase() + s.slice(1) : s);
+
+// @CONNECT-5  His error format (from his docs):
+//   { success:false, message:"bad request", errors:"invalid or expired otp" }          <- errors is a text
+//   { success:false, message:"bad request", errors:[{ path:["first_name"], message }]} <- errors is a list
+// The useful text is in `errors`; `message` is only a generic label.
 function readError(data, fallback) {
   if (!data) return { message: fallback, fieldErrors: {} };
-  const message =
-    (typeof data === "string" && data) ||
-    data.message ||
-    data.error ||
-    (Array.isArray(data.errors) && data.errors[0]?.message) ||
-    fallback;
+  if (typeof data === "string") return { message: data, fieldErrors: {} };
+
   const fieldErrors = {};
+  let message = null;
+
   if (Array.isArray(data.errors)) {
-    data.errors.forEach((e) => { if (e?.field) fieldErrors[e.field] = e.message; });
+    data.errors.forEach((e) => {
+      const field = Array.isArray(e?.path) ? e.path[0] : e?.field;
+      if (field) fieldErrors[FIELD_MAP[field] || field] = capitalise(e.message);
+    });
+    if (Object.keys(fieldErrors).length) message = "Please check the highlighted fields.";
+    else message = data.errors[0]?.message;
+  } else if (typeof data.errors === "string") {
+    message = data.errors;
   }
-  return { message, fieldErrors };
+
+  return { message: capitalise(message || data.message || data.error || fallback), fieldErrors };
 }
 
 /**
  * Call one of the endpoints defined in config/endpoints.js
  * @param {keyof typeof ENDPOINTS} name
- * @param {object} options { body, query, params, auth }
+ * @param {object} options { body, query, auth }
  */
 export async function callApi(name, { body, query, auth = false } = {}) {
-  const { method, path } = ENDPOINTS[name];
+  const endpoint = ENDPOINTS[name];
+  if (!endpoint) throw new ApiError("This feature isn't connected to the backend yet.");
+  const { method, path } = endpoint;
+
   const url = new URL(API_BASE_URL + path);
   if (query) Object.entries(query).forEach(([k, v]) => v != null && url.searchParams.set(k, v));
 
   const headers = { Accept: "application/json" };
   if (body) headers["Content-Type"] = "application/json";
 
-  // @CONNECT-4c  Token header format. Most JWT backends use "Authorization: Bearer <token>".
+  // @CONNECT-4c  Token header. His docs don't say yet; "Authorization: Bearer <token>" is the usual format.
   if (auth && !USE_COOKIES) {
     const token = tokenStore.get();
     if (token) headers.Authorization = `Bearer ${token}`;
