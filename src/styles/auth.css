@@ -1,0 +1,43 @@
+.auth-page { min-height: 100vh; display: grid; place-items: start center; padding: 56px 16px 40px; background: var(--background); }
+.auth-shell { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+.auth-card { width: 100%; background: var(--surface-card); border: 1px solid var(--outline-variant); border-radius: var(--r-md); padding: 28px 24px; }
+.auth-icon { width: 40px; height: 40px; margin: 0 auto 14px; border-radius: 9999px; display: grid; place-items: center; background: rgba(15, 82, 87, 0.45); color: var(--primary); }
+.auth-head { text-align: center; margin-bottom: 20px; }
+.auth-head h1 { font-size: 20px; line-height: 26px; font-weight: 600; }
+.auth-head p { color: var(--on-surface-variant); margin-top: 6px; font-size: 13px; }
+.auth-head strong { color: var(--on-surface); }
+.auth-footer { font-size: 12px; color: var(--on-surface-variant); text-align: center; }
+.auth-footer a { color: var(--primary); font-weight: 600; }
+.auth-footer a:hover { text-decoration: underline; }
+
+.divider { display: flex; align-items: center; gap: 12px; margin: 18px 0; font-size: 11px; color: var(--on-surface-variant); }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--outline-variant); }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 2px 0 16px; }
+.center { text-align: center; display: flex; justify-content: center; }
+p.center { display: block; }
+.mt { margin-top: 16px; }
+
+/* password strength */
+.strength { display: flex; align-items: center; gap: 10px; margin: -6px 0 14px; font-size: 12px; }
+.strength-bars { display: flex; gap: 4px; flex: 1; max-width: 160px; }
+.strength-bars span { height: 3px; flex: 1; border-radius: 2px; background: var(--outline-variant); transition: background var(--t); }
+.strength-1 .strength-bars .on { background: var(--error); }
+.strength-2 .strength-bars .on { background: var(--warning); }
+.strength-3 .strength-bars .on { background: var(--success); }
+.strength-1 .strength-label { color: var(--error); }
+.strength-2 .strength-label { color: var(--warning); }
+.strength-3 .strength-label { color: var(--success); }
+
+/* OTP */
+.otp { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 18px; }
+.otp input { width: 100%; max-width: 48px; height: 48px; text-align: center; border-radius: var(--r); border: 1px solid var(--outline-variant); background: var(--surface-low); color: var(--on-surface); font-family: var(--font-mono); font-size: 18px; font-weight: 500; }
+.otp input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+
+@media (max-width: 420px) {
+  .auth-page { padding-top: 32px; }
+  .auth-card { padding: 22px 16px; }
+  .grid-2 { grid-template-columns: 1fr; gap: 0; }
+  .otp { gap: 6px; }
+}
