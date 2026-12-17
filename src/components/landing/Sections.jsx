@@ -130,7 +130,7 @@ export function CallToAction() {
         </div>
         <div className="cta-card">
           <h3>Ready to publish your first skill or portfolio?</h3>
-          <p>Create a free student profile in under two minutes and connect with peers across institutions.</p>
+          <p>Create a free student account in under two minutes and connect with peers across institutions.</p>
           <Button to="/signup">Create Free Account</Button>
         </div>
       </div>

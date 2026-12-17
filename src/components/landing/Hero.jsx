@@ -28,7 +28,7 @@ export default function Hero() {
         </p>
         <div className="hero-cta">
           <Button href="#opportunities">Explore Skills <ArrowRight size={16} /></Button>
-          <Button to="/signup" variant="secondary">Create Your Profile</Button>
+          <Button to="/signup" variant="secondary">Create Your Account</Button>
         </div>
         <ul className="trust">
           {trustPoints.map((t) => {

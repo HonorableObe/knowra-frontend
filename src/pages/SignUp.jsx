@@ -59,7 +59,7 @@ export default function SignUp() {
 
   return (
     <AuthLayout
-      title="Create your Knowra profile"
+      title="Create your Knowra account"
       subtitle="Open to students and learners across every institution."
       footer={<>Already have an account? <Link to="/signin">Sign In</Link></>}
     >

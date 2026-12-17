@@ -24,7 +24,7 @@ export default function Navbar() {
         </nav>
         <div className="nav-actions">
           <Button to="/signin" variant="ghost" size="sm">Sign In</Button>
-          <Button to="/signup" size="sm">Create Profile</Button>
+          <Button to="/signup" size="sm">Create Account</Button>
         </div>
         <button className="nav-toggle" onClick={() => setOpen((o) => !o)}
           aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open}>
@@ -40,7 +40,7 @@ export default function Navbar() {
             ))}
             <div className="nav-drawer-actions">
               <Button to="/signin" variant="secondary" block>Sign In</Button>
-              <Button to="/signup" block>Create Profile</Button>
+              <Button to="/signup" block>Create Account</Button>
             </div>
           </nav>
         </div>
