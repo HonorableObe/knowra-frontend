@@ -1,4 +1,4 @@
-import { API_BASE_URL, ENDPOINTS, USE_COOKIES } from "../config/endpoints";
+import { API_BASE_URL, ENDPOINTS } from "../config/endpoints";
 import { tokenStore } from "./storage";
 
 export class ApiError extends Error {
@@ -18,7 +18,6 @@ const capitalise = (s) => (typeof s === "string" && s ? s[0].toUpperCase() + s.s
 // @CONNECT-5  His error format (from his docs):
 //   { success:false, message:"bad request", errors:"invalid or expired otp" }          <- errors is a text
 //   { success:false, message:"bad request", errors:[{ path:["first_name"], message }]} <- errors is a list
-// The useful text is in `errors`; `message` is only a generic label.
 function readError(data, fallback) {
   if (!data) return { message: fallback, fieldErrors: {} };
   if (typeof data === "string") return { message: data, fieldErrors: {} };
@@ -42,10 +41,11 @@ function readError(data, fallback) {
 
 /**
  * Call one of the endpoints defined in config/endpoints.js
- * @param {keyof typeof ENDPOINTS} name
- * @param {object} options { body, query, auth }
+ * - credentials: "include" so the browser sends/receives his httpOnly refresh cookie
+ * - auth: true adds  Authorization: Bearer <access token>
+ * - if a protected call answers 401, we refresh the access token once and try again
  */
-export async function callApi(name, { body, query, auth = false } = {}) {
+export async function callApi(name, { body, query, auth = false, retried = false } = {}) {
   const endpoint = ENDPOINTS[name];
   if (!endpoint) throw new ApiError("This feature isn't connected to the backend yet.");
   const { method, path } = endpoint;
@@ -55,9 +55,7 @@ export async function callApi(name, { body, query, auth = false } = {}) {
 
   const headers = { Accept: "application/json" };
   if (body) headers["Content-Type"] = "application/json";
-
-  // @CONNECT-4c  Token header. His docs don't say yet; "Authorization: Bearer <token>" is the usual format.
-  if (auth && !USE_COOKIES) {
+  if (auth) {
     const token = tokenStore.get();
     if (token) headers.Authorization = `Bearer ${token}`;
   }
@@ -68,7 +66,7 @@ export async function callApi(name, { body, query, auth = false } = {}) {
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,
-      credentials: USE_COOKIES ? "include" : "same-origin",
+      credentials: "include",
     });
   } catch {
     throw new ApiError("Can't reach the server. Check your connection and try again.");
@@ -78,9 +76,31 @@ export async function callApi(name, { body, query, auth = false } = {}) {
   const text = await res.text();
   if (text) { try { data = JSON.parse(text); } catch { data = text; } }
 
+  if (res.status === 401 && auth && !retried) {
+    try { await refreshAccessToken(); } catch { /* fall through to the error below */ }
+    if (tokenStore.get()) return callApi(name, { body, query, auth, retried: true });
+  }
+
   if (!res.ok) {
     const { message, fieldErrors } = readError(data, "Something went wrong. Please try again.");
     throw new ApiError(message, { status: res.status, data, fieldErrors });
   }
   return data;
+}
+
+// Ask the backend for a new access token using the httpOnly cookie (POST /auth/refresh, no body).
+// Several callers at once share one request.
+let refreshing = null;
+export function refreshAccessToken() {
+  if (!refreshing) {
+    refreshing = callApi("refresh")
+      .then((res) => {
+        const access = res?.data?.tokens?.access;
+        if (!access) throw new ApiError("Session expired. Please sign in again.", { status: 401 });
+        tokenStore.set(access);
+        return res.data; // { id, tokens: { access } }
+      })
+      .finally(() => { refreshing = null; });
+  }
+  return refreshing;
 }

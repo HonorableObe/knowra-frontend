@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { authService } from "../services/authService";
-import { tokenStore } from "../services/storage";
-import { USE_COOKIES } from "../config/endpoints";
+import { sessionHint, tokenStore } from "../services/storage";
 
 const AuthContext = createContext(null);
 
@@ -9,17 +8,16 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [booting, setBooting] = useState(true); // checking for an existing session
 
-  // On first load, restore the session if there is one
+  // On first load: if this browser had a login, ask the backend (using the httpOnly cookie) for a new access token
   useEffect(() => {
     let cancelled = false;
     async function restore() {
-      const hasToken = USE_COOKIES || !!tokenStore.get();
-      if (!hasToken) { setBooting(false); return; }
+      if (!sessionHint.has()) { setBooting(false); return; }
       try {
-        const me = await authService.me();
-        if (!cancelled) setUser(me);
-      } catch {
-        tokenStore.clear(); // token invalid/expired
+        const restored = await authService.restoreSession();
+        if (!cancelled) setUser(restored);
+      } catch (err) {
+        if (err.status) { sessionHint.clear(); tokenStore.clear(); } // the server said the session is over
       } finally {
         if (!cancelled) setBooting(false);
       }
@@ -28,25 +26,26 @@ export function AuthProvider({ children }) {
     return () => { cancelled = true; };
   }, []);
 
-  const login = useCallback(async (credentials, remember) => {
-    const session = await authService.login(credentials, remember);
+  // "Remember me" is now decided by the backend's cookie lifetime, so the checkbox value is not used.
+  const login = useCallback(async (credentials) => {
+    const session = await authService.login(credentials);
     setUser(session.user || {});
     return session.user;
   }, []);
 
-  // Used after email verification: the backend already returned tokens, so the user is signed in
+  // Used after email verification: the backend already returned the access token, so the user is signed in
   const applySession = useCallback((sessionUser) => setUser(sessionUser || {}), []);
 
-  // Used by the Google callback page after the token arrives
+  // Used by the Google callback page after the token arrives (Google is not documented yet)
   const loginWithToken = useCallback(async (token) => {
-    tokenStore.set(token, true);
-    const me = await authService.me();
-    setUser(me || {});
-    return me;
+    tokenStore.set(token);
+    sessionHint.set();
+    setUser({});
+    return {};
   }, []);
 
   const logout = useCallback(async () => {
-    try { await authService.logout(); } catch { /* clear locally anyway */ }
+    try { await authService.logout(); } catch { /* cleared locally anyway */ }
     setUser(null);
   }, []);
 
