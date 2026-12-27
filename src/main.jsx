@@ -7,6 +7,7 @@ import "./index.css";
 import "./styles/ui.css";
 import "./styles/landing.css";
 import "./styles/auth.css";
+import "./styles/app.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

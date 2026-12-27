@@ -69,11 +69,11 @@ export default function VerifyEmail() {
     ev.preventDefault();
     setError(""); setInfo("");
     if (code.length < CODE_LENGTH) { setError(`Enter the ${CODE_LENGTH}-digit code.`); return; }
-    if (!userId) { setError("Tap “Resend code” first to get a new code."); return; }
+    if (!userId && !email) { setError("Tap “Resend code” first to get a new code."); return; }
     setLoading(true);
     try {
       // His response includes the tokens, so a verified user is signed in straight away
-      const session = await authService.verifyEmail({ id: userId, code });
+      const session = await authService.verifyEmail({ id: userId, email, code });
       applySession(session.user);
       navigate(AFTER_LOGIN_ROUTE, { replace: true });
     } catch (err) {

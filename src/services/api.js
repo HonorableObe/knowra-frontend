@@ -34,6 +34,14 @@ function readError(data, fallback) {
     else message = data.errors[0]?.message;
   } else if (typeof data.errors === "string") {
     message = data.errors;
+    // sometimes the zod error list arrives as TEXT: '[{"path":["email"],"message":"..."}]'
+    if (message.trim().startsWith("[")) {
+      try {
+        const list = JSON.parse(message);
+        list.forEach((e) => { const f = Array.isArray(e?.path) ? e.path[0] : null; if (f) fieldErrors[FIELD_MAP[f] || f] = capitalise(e.message); });
+        message = list.map((e) => `${e.path?.join(".") || "field"}: ${e.message}`).join(" · ");
+      } catch { /* keep the text as is */ }
+    }
   }
 
   return { message: capitalise(message || data.message || data.error || fallback), fieldErrors };
@@ -45,16 +53,19 @@ function readError(data, fallback) {
  * - auth: true adds  Authorization: Bearer <access token>
  * - if a protected call answers 401, we refresh the access token once and try again
  */
-export async function callApi(name, { body, query, auth = false, retried = false } = {}) {
+export async function callApi(name, { body, form, params, query, auth = false, retried = false } = {}) {
   const endpoint = ENDPOINTS[name];
   if (!endpoint) throw new ApiError("This feature isn't connected to the backend yet.");
-  const { method, path } = endpoint;
+  const { method } = endpoint;
+  // :name in the path is replaced from `params`, e.g. /users/profiles/:profileId
+  let path = endpoint.path;
+  if (params) Object.entries(params).forEach(([k, v]) => { path = path.replace(`:${k}`, encodeURIComponent(v)); });
 
   const url = new URL(API_BASE_URL + path);
   if (query) Object.entries(query).forEach(([k, v]) => v != null && url.searchParams.set(k, v));
 
   const headers = { Accept: "application/json" };
-  if (body) headers["Content-Type"] = "application/json";
+  if (body && !form) headers["Content-Type"] = "application/json"; // for FormData the browser sets the type itself
   if (auth) {
     const token = tokenStore.get();
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -65,7 +76,7 @@ export async function callApi(name, { body, query, auth = false, retried = false
     res = await fetch(url, {
       method,
       headers,
-      body: body ? JSON.stringify(body) : undefined,
+      body: form || (body ? JSON.stringify(body) : undefined),
       credentials: "include",
     });
   } catch {
@@ -78,7 +89,7 @@ export async function callApi(name, { body, query, auth = false, retried = false
 
   if (res.status === 401 && auth && !retried) {
     try { await refreshAccessToken(); } catch { /* fall through to the error below */ }
-    if (tokenStore.get()) return callApi(name, { body, query, auth, retried: true });
+    if (tokenStore.get()) return callApi(name, { body, form, params, query, auth, retried: true });
   }
 
   if (!res.ok) {

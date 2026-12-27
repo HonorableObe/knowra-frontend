@@ -30,7 +30,8 @@ const payloads = {
   register: ({ firstName, lastName, email, password }) =>
     ({ first_name: firstName, last_name: lastName, email, password }),
   login: ({ email, password }) => ({ email, password }),
-  verifyEmail: ({ id, code }) => ({ id, otp: code }),
+  // The live server asks for `email` (its docs only list `id`), so we send both
+  verifyEmail: ({ id, email, code }) => ({ ...(id ? { id } : {}), email, otp: code }),
   resendVerification: ({ email }) => ({ email }),
   forgotPassword: ({ email }) => ({ email }),
   verifyResetOtp: ({ email, code }) => ({ email, otp: code }),

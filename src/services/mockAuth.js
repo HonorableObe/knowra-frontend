@@ -3,7 +3,7 @@
 //  - email containing "taken"      -> 409 on sign-up
 //  - email containing "unverified" -> 403 "verify your email" on sign-in
 //  - password "wrongpass1"         -> 400 invalid email or password on sign-in
-//  - code "123456"                 -> valid (email verification AND password reset), anything else invalid
+//  - any 6-digit code "123456"     -> valid (email verification AND password reset), anything else invalid
 const SESSION = "knowra_mock_session";
 const setSession = (on) => { try { on ? sessionStorage.setItem(SESSION, "1") : sessionStorage.removeItem(SESSION); } catch { /* noop */ } };
 const hasSession = () => { try { return sessionStorage.getItem(SESSION) === "1"; } catch { return false; } };
