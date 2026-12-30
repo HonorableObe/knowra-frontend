@@ -7,6 +7,7 @@ import Field from "../../components/ui/Field";
 import Button from "../../components/ui/Button";
 import Alert from "../../components/ui/Alert";
 import Spinner from "../../components/ui/Spinner";
+import ImageCover from "../../components/ui/ImageCover";
 import { LEVELS, caps, profileService, resizeImage, slugify } from "../../services/profileService";
 
 const URL_RE = /^https?:\/\/[^\s.]+\.[^\s]{2,}$/i;
@@ -64,9 +65,11 @@ export default function EditProfile() {
   useEffect(() => { profileService.getCategories().then(setCategories).catch(() => {}); }, []);
   useEffect(() => { if (window.location.hash === "#add-project") document.getElementById("add-project")?.scrollIntoView(); }, [loading]);
 
+  // live previews: the picked (not yet uploaded) image if there is one, otherwise the saved one
   const preview = useMemo(() => ({
     avatar: files.avatar ? URL.createObjectURL(files.avatar) : profile.avatar,
-  }), [files.avatar, profile.avatar]);
+    cover: files.cover ? URL.createObjectURL(files.cover) : profile.cover,
+  }), [files.avatar, files.cover, profile.avatar, profile.cover]);
 
   if (loading || !form) return <Spinner full />;
   if (loadError) return <Alert>{loadError}</Alert>;
@@ -79,7 +82,7 @@ export default function EditProfile() {
       setFiles((f) => ({ ...f, [field]: null }));
       const small = await resizeImage(file, max);
       setFiles((f) => ({ ...f, [field]: small }));
-      setMsg({ type: "success", text: `${field === "avatar" ? "Photo" : "Cover image"} selected. Press "${hasProfile ? "Save" : "Create"} Profile" to upload it.` });
+      setMsg({ type: "success", text: `${field === "avatar" ? "Photo" : "Cover image"} chosen. It is NOT uploaded yet: press "${hasProfile ? "Save Profile Details" : "Create Profile"}" at the bottom of this card.` });
     } catch (err) { setMsg({ type: "error", text: err.message }); }
   }
 
@@ -154,6 +157,10 @@ export default function EditProfile() {
       </header>
 
       <section className="card card-pad edit-card">
+        <div className="edit-cover">
+          <ImageCover src={preview.cover} alt="Cover image preview" tone={1} className="edit-cover-img" />
+          <span className="edit-cover-tag">Cover preview</span>
+        </div>
         <div className="edit-photo">
           <Avatar src={preview.avatar} name={form.fullName} size={64} />
           <Button type="button" variant="secondary" size="sm" onClick={() => avatarInput.current.click()}>Change Photo</Button>
@@ -184,7 +191,10 @@ export default function EditProfile() {
               </div>
             </div>
           )}
-          <div className="form-end"><Button type="submit" size="sm" loading={saving}>{hasProfile ? "Save Profile Details" : "Create Profile"}</Button></div>
+          <div className="form-end">
+            {(files.avatar || files.cover) && <span className="unsaved">Photo / cover not uploaded yet. Press the button →</span>}
+            <Button type="submit" size="sm" loading={saving}>{hasProfile ? "Save Profile Details" : "Create Profile"}</Button>
+          </div>
         </form>
       </section>
 

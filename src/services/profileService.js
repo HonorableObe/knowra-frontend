@@ -6,7 +6,7 @@
 // WHAT THE BACKEND DOES NOT STORE YET (kept on THIS device only, per user, until he adds the fields):
 //   headline, institution, course.   And projects have no date / tech tags; there is no delete-project endpoint.
 // @CONNECT-21  Ask him to add: headline, institution, course (profile) and completion date + tags (project), plus DELETE project.
-import { USE_MOCK } from "../config/endpoints";
+import { API_BASE_URL, USE_MOCK } from "../config/endpoints";
 import { callApi } from "./api";
 
 export const LEVELS = ["Beginner", "Intermediate", "Advanced"];
@@ -30,6 +30,12 @@ export const EMPTY_PROFILE = {
 export const slugify = (s = "") => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "");
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 const pick = (o, ...keys) => { for (const k of keys) if (o?.[k]) return o[k]; return null; };
+// Image links may come back as a full URL or as a path on his server; make them usable in <img>
+const imgUrl = (u) => {
+  if (!u || typeof u !== "string") return null;
+  if (/^(https?:|data:|blob:)/i.test(u)) return u;
+  try { return new URL(u, API_BASE_URL).href; } catch { return u; }
+};
 
 // ---------- images ----------
 // Shrinks an image before upload (his server is on Vercel, which rejects requests over ~4.5MB). Returns a File.
@@ -69,12 +75,12 @@ function normalize(raw, extras = {}) {
     id: raw.id, userId: raw.user?.id ?? null, shareKey: raw.id, handle: "",
     firstName: first, lastName: last, fullName: `${first} ${last}`.trim(),
     headline: extras.headline || "", institution: extras.institution || "", course: extras.course || "",
-    bio: raw.bio || "", avatar: raw.profile_url || null, cover: raw.cover_url || null,
+    bio: raw.bio || "", avatar: imgUrl(pick(raw, "profile_url", "profile_image", "avatar_url", "avatar")), cover: imgUrl(pick(raw, "cover_url", "cover_image", "banner_url", "cover")),
     skills: (raw.skills || []).map((s) => ({ id: s.id, name: s.name, level: levelIn(s.level), category: s.category?.name || s.category_name || (typeof s.category === "string" ? s.category : "") })),
     languages: (raw.languages || []).map((l) => ({ id: l.id, name: l.name, level: levelIn(l.level) })),
     projects: (raw.projects || []).map((p) => ({
       id: p.id, title: p.title, description: p.description || "", url: p.link || "",
-      cover: pick(p, "project_url", "image_url", "cover_url", "image", "url"),
+      cover: imgUrl(pick(p, "project_url", "image_url", "cover_url", "image", "url", "project_image")),
       date: String(p.created_at || p.createdAt || "").slice(0, 7), tech: [],
     })),
   };
